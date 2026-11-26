@@ -536,8 +536,8 @@ func (e *Engine) fetchDistinctValues(colName string) []string {
 	}
 	defer db.Close()
 
-	q := fmt.Sprintf("SELECT DISTINCT %s FROM %s WHERE %s IS NOT NULL LIMIT 10",
-		colName, e.model.Table, colName)
+	q := fmt.Sprintf("SELECT DISTINCT %s FROM %s WHERE %s IS NOT NULL ORDER BY %s LIMIT 10",
+		colName, e.model.Table, colName, colName)
 	rows, err := db.Query(q)
 	if err != nil {
 		return nil

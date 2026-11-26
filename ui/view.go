@@ -22,6 +22,39 @@ func (m Model) View() string {
 	return lipgloss.JoinHorizontal(lipgloss.Top, leftPane, rightPane)
 }
 
+func (m Model) suggestionAvailableHeight(innerWidth int) int {
+	return m.height - lipgloss.Height(m.renderHeader(innerWidth)) -
+		lipgloss.Height(m.renderInput(innerWidth)) -
+		lipgloss.Height(m.renderQueryHelp(innerWidth)) - 3
+}
+
+func (m Model) getMaxSuggestions() int {
+	innerWidth := m.width/2 - 3
+	maxDisplay := m.suggestionAvailableHeight(innerWidth) - 4
+	if maxDisplay < 2 {
+		return 2
+	}
+	if maxDisplay > 10 {
+		return 10
+	}
+	return maxDisplay
+}
+
+func (m Model) getMaxResultRows() int {
+	innerWidth := (m.width - m.width/2) - 3
+	availHeight := m.height - lipgloss.Height(m.renderSQLPreview(innerWidth)) -
+		lipgloss.Height(m.renderResultHelp(innerWidth)) - 2
+	maxRows := availHeight - 10
+	if maxRows < 1 {
+		return 1
+	}
+	return maxRows
+}
+
+func (m Model) resultTableWidth() int {
+	return (m.width - m.width/2) - 7
+}
+
 // renderLeftPane renders the left side of the split pane
 func (m Model) renderLeftPane(width int) string {
 	// Account for pane border (1) + padding left/right (2) = 3 chars overhead
@@ -32,10 +65,7 @@ func (m Model) renderLeftPane(width int) string {
 	help := m.renderQueryHelp(innerWidth)
 
 	// Reserve space for header, input, help, and 3 newline separators
-	headerH := lipgloss.Height(header)
-	inputH := lipgloss.Height(input)
-	helpH := lipgloss.Height(help)
-	availSugH := m.height - headerH - inputH - helpH - 3
+	availSugH := m.suggestionAvailableHeight(innerWidth)
 	if availSugH < 3 {
 		availSugH = 3
 	}
@@ -59,7 +89,7 @@ func (m Model) renderLeftPane(width int) string {
 	}
 
 	paneStyle := lipgloss.NewStyle().
-		Width(innerWidth).
+		Width(width-1).
 		Height(m.height).
 		BorderStyle(lipgloss.NormalBorder()).
 		BorderForeground(lipgloss.Color(borderColor)).
@@ -81,7 +111,7 @@ func (m Model) renderRightPane(width int) string {
 	innerWidth := width - 3
 
 	paneStyle := lipgloss.NewStyle().
-		Width(innerWidth).
+		Width(width-1).
 		Height(m.height).
 		BorderStyle(lipgloss.NormalBorder()).
 		BorderForeground(lipgloss.Color(borderColor)).

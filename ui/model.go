@@ -113,27 +113,6 @@ func (m Model) Init() tea.Cmd {
 	return textinput.Blink
 }
 
-// getMaxSuggestions returns the max suggestions to display based on height
-func (m Model) getMaxSuggestions() int {
-	available := m.height - 15
-	if available < 3 {
-		return 3
-	}
-	if available > 10 {
-		return 10
-	}
-	return available
-}
-
-// getMaxResultRows returns the max result rows to display based on height
-func (m Model) getMaxResultRows() int {
-	available := m.height - 8
-	if available < 5 {
-		return 5
-	}
-	return available
-}
-
 // currentPageNumber returns the 1-based current page number
 func (m Model) currentPageNumber() int {
 	if m.pageSize <= 0 {

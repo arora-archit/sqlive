@@ -7,6 +7,7 @@ import (
 	"sqlive/suggestion"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/mattn/go-runewidth"
 )
 
 // SQL keyword sets for syntax highlighting
@@ -67,7 +68,7 @@ func (m Model) renderHeader(width int) string {
 		Foreground(lipgloss.Color("#565f89"))
 
 	headerBox := lipgloss.NewStyle().
-		Width(width-4).
+		Width(width-2).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("#bb9af7")).
 		Padding(0, 1)
@@ -83,12 +84,12 @@ func (m Model) renderInput(width int) string {
 		Bold(true)
 
 	inputBox := lipgloss.NewStyle().
-		Width(width-4).
+		Width(width-2).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("#565f89")).
 		Padding(0, 1)
 
-	m.textInput.Width = width - 8
+	m.textInput.Width = width - 4
 	return labelStyle.Render(" Query") + "\n" + inputBox.Render(m.textInput.View())
 }
 
@@ -120,7 +121,7 @@ func (m Model) suggestionContextLabel() string {
 func (m Model) renderSuggestions(width, availHeight int) string {
 	// innerWidth is the usable content width inside the box
 	// box uses Width(width-4) + Padding(0,1) → inner = (width-4) - 2 = width-6
-	innerWidth := width - 6
+	innerWidth := width - 4
 
 	// ── Styles ────────────────────────────────────────────────────────────────
 	titleStyle := lipgloss.NewStyle().
@@ -163,7 +164,7 @@ func (m Model) renderSuggestions(width, availHeight int) string {
 	}
 
 	boxStyle := lipgloss.NewStyle().
-		Width(width-4).
+		Width(width-2).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(borderColor).
 		Padding(0, 1)
@@ -190,16 +191,13 @@ func (m Model) renderSuggestions(width, availHeight int) string {
 	if maxDisplay < 2 {
 		maxDisplay = 2
 	}
+	if maxDisplay > 10 {
+		maxDisplay = 10
+	}
 	start := m.suggestionScroll
 	end := start + maxDisplay
 	if end > len(m.suggestions) {
 		end = len(m.suggestions)
-	}
-
-	// ── Scroll up indicator ───────────────────────────────────────────────────
-	if start > 0 {
-		b.WriteString(dimStyle.Render(fmt.Sprintf("  ↑ %d more above", start)))
-		b.WriteString("\n")
 	}
 
 	// ── Suggestion rows ───────────────────────────────────────────────────────
@@ -233,11 +231,11 @@ func (m Model) renderSuggestions(width, availHeight int) string {
 		// used: 2(arrow) + 3(badge) + len(text) + 1(space) = 6 + len(text)
 		descStr := ""
 		if s.Description != "" {
-			descMaxLen := innerWidth - 6 - len(s.Text)
+			descMaxLen := innerWidth - 6 - runewidth.StringWidth(s.Text)
 			if descMaxLen > 3 {
 				desc := s.Description
-				if len(desc) > descMaxLen {
-					desc = desc[:descMaxLen-1] + "…"
+				if runewidth.StringWidth(desc) > descMaxLen {
+					desc = runewidth.Truncate(desc, descMaxLen, "…")
 				}
 				descStr = " " + descStyle.Render(desc)
 			}
@@ -249,8 +247,15 @@ func (m Model) renderSuggestions(width, availHeight int) string {
 
 	// ── Scroll down indicator / total count ───────────────────────────────────
 	remaining := len(m.suggestions) - end
-	if remaining > 0 {
-		b.WriteString(dimStyle.Render(fmt.Sprintf("  ↓ %d more below", remaining)))
+	if start > 0 || remaining > 0 {
+		var indicators []string
+		if start > 0 {
+			indicators = append(indicators, fmt.Sprintf("↑ %d above", start))
+		}
+		if remaining > 0 {
+			indicators = append(indicators, fmt.Sprintf("↓ %d below", remaining))
+		}
+		b.WriteString(dimStyle.Render("  " + strings.Join(indicators, "  ")))
 	} else if len(m.suggestions) > maxDisplay {
 		b.WriteString(dimStyle.Render(fmt.Sprintf("  ─── %d items ───", len(m.suggestions))))
 	}
@@ -265,7 +270,7 @@ func (m Model) renderSQLPreview(width int) string {
 		Bold(true)
 
 	sqlBox := lipgloss.NewStyle().
-		Width(width-4).
+		Width(width-2).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("#bb9af7")).
 		Padding(0, 1)
@@ -292,7 +297,7 @@ func (m Model) renderSQLPreview(width int) string {
 // renderQueryHelp renders keybindings relevant to the query-building pane
 func (m Model) renderQueryHelp(width int) string {
 	helpBox := lipgloss.NewStyle().
-		Width(width-4).
+		Width(width-2).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("#414868")).
 		Padding(0, 1)
@@ -309,11 +314,19 @@ func (m Model) renderQueryHelp(width int) string {
 	sep := "  "
 
 	var b strings.Builder
-	b.WriteString(keyStyle.Render("↑↓") + " " + actionStyle.Render("navigate") + sep)
-	b.WriteString(keyStyle.Render("Enter") + " " + actionStyle.Render("select") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+Z") + " " + actionStyle.Render("undo") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+E") + " " + actionStyle.Render("execute") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+R") + " " + actionStyle.Render("reset"))
+	if width < 33 {
+		selectLabel := "Enter select"
+		if width < 20 {
+			selectLabel = "Enter pick"
+		}
+		b.WriteString("↑↓ move\n" + selectLabel + "\n^Z undo\n^E execute\n^R reset")
+	} else {
+		b.WriteString(keyStyle.Render("↑↓") + " " + actionStyle.Render("navigate") + sep)
+		b.WriteString(keyStyle.Render("Enter") + " " + actionStyle.Render("select") + sep)
+		b.WriteString(keyStyle.Render("Ctrl+Z") + " " + actionStyle.Render("undo") + sep)
+		b.WriteString(keyStyle.Render("Ctrl+E") + " " + actionStyle.Render("execute") + sep)
+		b.WriteString(keyStyle.Render("Ctrl+R") + " " + actionStyle.Render("reset"))
+	}
 
 	return helpBox.Render(b.String())
 }
@@ -321,7 +334,7 @@ func (m Model) renderQueryHelp(width int) string {
 // renderResultHelp renders keybindings relevant to the result pane
 func (m Model) renderResultHelp(width int) string {
 	helpBox := lipgloss.NewStyle().
-		Width(width-4).
+		Width(width-2).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("#414868")).
 		Padding(0, 1)
@@ -339,20 +352,20 @@ func (m Model) renderResultHelp(width int) string {
 		Foreground(lipgloss.Color("#9ece6a")).
 		Bold(true)
 
-	sep := "  "
-
 	var b strings.Builder
-	b.WriteString(keyStyle.Render("↑↓←→") + " " + actionStyle.Render("scroll") + sep)
-	b.WriteString(keyStyle.Render("Enter") + " " + actionStyle.Render("cell nav") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+Y") + " " + actionStyle.Render("copy cell") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+K") + " " + actionStyle.Render("copy row") + "\n")
-	b.WriteString(keyStyle.Render("Ctrl+S") + " " + actionStyle.Render("export csv") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+J") + " " + actionStyle.Render("export json") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+]") + " " + actionStyle.Render("next page") + sep)
-	b.WriteString(keyStyle.Render("Ctrl+[") + " " + actionStyle.Render("prev page"))
+	if width < 22 {
+		b.WriteString("↑↓ scroll\n^P cells\n^] page")
+	} else if width < 33 {
+		b.WriteString("↑↓←→ scroll\nEnter cell nav\n^Y cell ^K row\n^S CSV ^J JSON\n^] next ^[ prev")
+	} else {
+		b.WriteString(keyStyle.Render("↑↓←→") + " " + actionStyle.Render("scroll") + "  " + keyStyle.Render("Enter") + " " + actionStyle.Render("cells") + "\n")
+		b.WriteString(keyStyle.Render("Ctrl+Y") + " " + actionStyle.Render("cell") + "  " + keyStyle.Render("Ctrl+K") + " " + actionStyle.Render("row") + "\n")
+		b.WriteString(keyStyle.Render("Ctrl+S") + " " + actionStyle.Render("CSV") + "  " + keyStyle.Render("Ctrl+J") + " " + actionStyle.Render("JSON") + "\n")
+		b.WriteString(keyStyle.Render("Ctrl+]") + " " + actionStyle.Render("next") + "  " + keyStyle.Render("Ctrl+[") + " " + actionStyle.Render("prev"))
+	}
 
 	if m.statusMsg != "" {
-		b.WriteString("\n" + statusStyle.Render(" "+m.statusMsg))
+		b.WriteString("\n" + statusStyle.Render(runewidth.Truncate(" "+m.statusMsg, width-6, "…")))
 	}
 
 	return helpBox.Render(b.String())
@@ -364,11 +377,15 @@ func (m Model) renderResults(width, availHeight int) string {
 	titleStyle := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("#9ece6a")).
 		Bold(true)
+	boxHeight := availHeight - 2
+	if boxHeight < 1 {
+		boxHeight = 1
+	}
 
 	if m.executionError != "" {
 		errorBox := lipgloss.NewStyle().
-			Width(width-4).
-			Height(availHeight-4).
+			Width(width-2).
+			Height(boxHeight).
 			BorderStyle(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color("#f7768e")).
 			Padding(1, 1)
@@ -389,8 +406,8 @@ func (m Model) renderResults(width, availHeight int) string {
 
 	if m.queryResults == nil {
 		emptyBox := lipgloss.NewStyle().
-			Width(width-4).
-			Height(availHeight-4).
+			Width(width-2).
+			Height(boxHeight).
 			BorderStyle(lipgloss.RoundedBorder()).
 			BorderForeground(lipgloss.Color("#565f89")).
 			Padding(1, 1).
@@ -410,8 +427,8 @@ func (m Model) renderResults(width, availHeight int) string {
 	}
 
 	resultBox := lipgloss.NewStyle().
-		Width(width-4).
-		Height(availHeight-4).
+		Width(width-2).
+		Height(boxHeight).
 		BorderStyle(lipgloss.RoundedBorder()).
 		BorderForeground(lipgloss.Color("#9ece6a")).
 		Padding(1, 1)
@@ -429,7 +446,7 @@ func (m Model) renderResults(width, availHeight int) string {
 	}
 
 	// Calculate available width for table
-	availableWidth := width - 8 // Account for padding and borders
+	availableWidth := width - 4 // Account for padding and borders
 
 	// Calculate column widths
 	colWidths := m.calculateColumnWidths(availableWidth)
@@ -505,9 +522,9 @@ func (m Model) renderResults(width, availHeight int) string {
 	b.WriteString("\n")
 
 	// Calculate max rows that fit in height
-	maxRows := availHeight - 8
-	if maxRows < 5 {
-		maxRows = 5
+	maxRows := availHeight - 10
+	if maxRows < 1 {
+		maxRows = 1
 	}
 
 	// Apply vertical scroll
@@ -565,7 +582,7 @@ func (m Model) renderResults(width, availHeight int) string {
 		}
 		scrollInfo += " | Ctrl+P to interact"
 	}
-	b.WriteString(dimStyle.Render(scrollInfo))
+	b.WriteString(dimStyle.Render(runewidth.Truncate(scrollInfo, availableWidth, "…")))
 
 	return resultBox.Render(b.String())
 }
@@ -580,14 +597,14 @@ func (m Model) calculateColumnWidths(availableWidth int) []int {
 
 	// Start with header widths
 	for i, col := range m.queryResults.Columns {
-		colWidths[i] = len(col)
+		colWidths[i] = runewidth.StringWidth(col)
 	}
 
 	// Check data widths
 	for _, row := range m.queryResults.Rows {
 		for i, val := range row {
-			if i < len(colWidths) && len(val) > colWidths[i] {
-				colWidths[i] = len(val)
+			if i < len(colWidths) && runewidth.StringWidth(val) > colWidths[i] {
+				colWidths[i] = runewidth.StringWidth(val)
 			}
 		}
 	}
@@ -663,8 +680,11 @@ func (m Model) calculateColumnWidths(availableWidth int) []int {
 
 // padOrTruncate pads or truncates a string to a specific width
 func padOrTruncate(s string, width int) string {
-	if len(s) > width {
-		return s[:width-3] + "..."
+	if width <= 0 {
+		return ""
 	}
-	return s + strings.Repeat(" ", width-len(s))
+	if runewidth.StringWidth(s) > width {
+		return runewidth.Truncate(s, width, "…")
+	}
+	return s + strings.Repeat(" ", width-runewidth.StringWidth(s))
 }

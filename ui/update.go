@@ -179,8 +179,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						m.resultCursorCol--
 					}
 					// Ensure focused column is visible
-					rightWidth := m.width - m.width/2
-					availableWidth := rightWidth - 8
+					availableWidth := m.resultTableWidth()
 					colWidths := m.calculateColumnWidths(availableWidth)
 					cum := 0
 					for i := 0; i < m.resultCursorCol && i < len(colWidths); i++ {
@@ -208,8 +207,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						m.resultCursorCol++
 					}
 					// Ensure focused column is visible
-					rightWidth := m.width - m.width/2
-					availableWidth := rightWidth - 8
+					availableWidth := m.resultTableWidth()
 					colWidths := m.calculateColumnWidths(availableWidth)
 					cum := 0
 					for i := 0; i < m.resultCursorCol && i < len(colWidths); i++ {
@@ -324,8 +322,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.resultCursorCol = 0
 				}
 				// Ensure focused cell is visible
-				rightWidth := m.width - m.width/2
-				availableWidth := rightWidth - 8
+				availableWidth := m.resultTableWidth()
 				colWidths := m.calculateColumnWidths(availableWidth)
 				cum := 0
 				for i := 0; i < m.resultCursorCol && i < len(colWidths); i++ {

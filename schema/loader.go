@@ -3,6 +3,7 @@ package schema
 import (
 	"database/sql"
 	"fmt"
+	"sort"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -131,6 +132,7 @@ func (s *Schema) GetTableNames() []string {
 	for name := range s.Tables {
 		names = append(names, name)
 	}
+	sort.Strings(names)
 	return names
 }
 

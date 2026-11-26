@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/atotto/clipboard"
+	"github.com/mattn/go-runewidth"
 	_ "github.com/mattn/go-sqlite3"
 )
 
@@ -249,8 +250,8 @@ func (m *Model) copyRowToClipboard() string {
 }
 
 func truncateMsg(s string, n int) string {
-	if len(s) <= n {
+	if runewidth.StringWidth(s) <= n {
 		return s
 	}
-	return s[:n] + "..."
+	return runewidth.Truncate(s, n, "…")
 }
